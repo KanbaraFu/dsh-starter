@@ -473,6 +473,7 @@ namespace DshStarter.Checks
                 Console.WriteLine("    main title: " + WindowText(main));
                 BringToFront(main);
                 Thread.Sleep(700);
+                Check("gui: sidebar shows version v0.0.1", FindChildContaining(main, "v0.0.1", false, true) != IntPtr.Zero);
                 Check("gui: sidebar missing-node hint hidden when Node present", FindChildContaining(main, "未检测到 Node.js", false, true) == IntPtr.Zero);
 
                 bool currentIsAdmin = IsCurrentProcessAdmin();

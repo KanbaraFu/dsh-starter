@@ -7,6 +7,7 @@ namespace DshStarter.Core
     public sealed class LauncherOptions
     {
         public const string AppName = "DshStarter";
+        public const string AppVersion = "0.0.1";
         public const string AppTitle = "DeepSeek Harness 启动器";
         public const string PackageName = "@deepseek-ai/dsh";
         public const string Profile = "web";

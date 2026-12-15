@@ -208,7 +208,7 @@ namespace DshStarter.UI
 
             Label version = new Label
             {
-                Text = "v1.0.0  ·  profile: " + LauncherOptions.Profile,
+                Text = "v" + LauncherOptions.AppVersion + "  ·  profile: " + LauncherOptions.Profile,
                 Font = Theme.Font(8f),
                 ForeColor = Color.FromArgb(100, 116, 139),
                 BackColor = Theme.Sidebar,

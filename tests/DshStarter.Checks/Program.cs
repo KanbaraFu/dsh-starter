@@ -276,6 +276,7 @@ namespace DshStarter.Checks
 
         private static void CheckCommandArguments()
         {
+            Check("app version", LauncherOptions.AppVersion == "0.0.1", LauncherOptions.AppVersion);
             Check("web default args", Join(DshCommands.BuildWebArguments(3080, false, true)) == "--profile|web");
             Check("web custom args", Join(DshCommands.BuildWebArguments(18080, true, true)) == "--profile|web|--port|18080");
             Check("web custom no open", Join(DshCommands.BuildWebArguments(18080, true, false)) == "--profile|web|--port|18080|--no-open");
