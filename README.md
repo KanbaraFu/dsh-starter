@@ -179,6 +179,14 @@ Launches the real executables, drives the WinForms UI through Win32 messages/mou
 - Web service logs may contain access URLs with login tokens. Avoid sharing logs publicly.
 - API keys and custom API base URLs are read from environment variables and are not stored in the settings file.
 
+## Disclaimer
+
+DshStarter is an unofficial third-party launcher and is not affiliated with, endorsed by, or sponsored by DeepSeek. DeepSeek and DeepSeek Harness are trademarks of their respective owners.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 KanbaraFu.
+
 ## Version
 
 - `v0.0.1` — initial release.

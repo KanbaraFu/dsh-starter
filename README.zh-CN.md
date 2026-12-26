@@ -177,6 +177,14 @@ tests\DshStarter.Checks\bin\Release\net8.0-windows\DshStarter.Checks.exe --ui di
 - Web 服务日志可能包含带登录令牌的访问地址，请勿公开分享日志内容。
 - API 密钥与自定义 API 地址从环境变量读取，不会写入设置文件。
 
+## 免责声明
+
+DshStarter 为非官方第三方启动器，与 DeepSeek 无关联，也未获其认可或赞助。DeepSeek 与 DeepSeek Harness 为其各自权利人的商标。
+
+## 许可证
+
+本项目基于 [MIT 许可证](LICENSE) 发布。Copyright (c) 2026 KanbaraFu。
+
 ## 版本
 
 - `v0.0.1`：首个发行版本。
