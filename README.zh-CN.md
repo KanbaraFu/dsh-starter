@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-**发行版本：v0.0.1**
+**发行版本：v0.1.0**
 
 DshStarter 是一个面向 Windows 的 DeepSeek Harness（`@deepseek-ai/dsh`）图形化启动器。它将环境检测、dsh 安装与维护、多实例 Web 服务、插件管理、headless 任务以及常用命令行辅助功能集成在一个 WinForms 桌面程序中。
 
@@ -28,8 +28,9 @@ DshStarter 是一个面向 Windows 的 DeepSeek Harness（`@deepseek-ai/dsh`）�
   - 扫描并识别 `node.exe` 监听端口，可识别返回 HTML 的 Web 界面（包括需要令牌的 dsh 页面），并支持在确认后停止外部 node 监听进程。
   - 停止服务时只停止当前选中的端口实例；退出程序时会询问并统一停止本程序启动的全部服务。
 - **dsh 安装与维护**：
-  - 从 npm 仓库检查 `@deepseek-ai/dsh` 最新版本。
-  - 支持安装最新版、安装指定版本、卸载 dsh，以及查看组合配置（`--profile web --dump-config`）。
+  - 从 npm 仓库分别检查 `@deepseek-ai/dsh` 的 `latest`、`next`、`alpha` 版本。
+  - 支持检查所有可用版本（`npm view @deepseek-ai/dsh versions`）。
+  - 支持分别安装 `latest`、`next`、`alpha` 版本，或安装指定版本、卸载 dsh，以及查看组合配置（`--profile web --dump-config`）。
   - 修改全局 npm 包的操作都会先弹出确认，并在维护日志中显示命令输出。
 - **插件管理**：
   - 列出 `web` profile 中已安装的插件（`dsh plugin --profile web list --depth 0 --json`）。
@@ -65,7 +66,7 @@ DshStarter 是一个面向 Windows 的 DeepSeek Harness（`@deepseek-ai/dsh`）�
 
 ### 下载
 
-可从 [Releases](https://github.com/KanbaraFu/dsh-starter/releases) 页面下载 `v0.0.1` 预构建程序：
+可从 [Releases](https://github.com/KanbaraFu/dsh-starter/releases) 页面下载 `v0.1.0` 预构建程序：
 
 | 版本 | 文件 | 运行时要求 |
 | --- | --- | --- |
@@ -166,13 +167,13 @@ tests\DshStarter.Checks\bin\Release\net8.0-windows\DshStarter.Checks.exe --ui di
 │  ├─ Program.cs        纯逻辑与集成检查
 │  └─ UiSmoke.cs        真实可执行文件 UI 冒烟检查
 ├─ build.ps1            构建与发布脚本
-├─ dsh.cmd              原始批处理启动脚本，保持原样未修改
+├─ dsh.cmd              批处理启动脚本（支持 latest / next / alpha 检查与安装等）
 └─ .gitignore
 ```
 
 ## 说明
 
-- 仓库中的原始 `dsh.cmd` 仅作保留参考，DshStarter 不会修改它。
+- 仓库中的 `dsh.cmd` 为可独立运行的批处理启动面板，支持检查与安装 `latest`、`next`、`alpha` 版本，以及通过 `npm view @deepseek-ai/dsh versions` 查询所有可用版本。
 - 安装、更新或卸载 dsh 与插件会改变全局 npm 环境，操作前都会弹出确认对话框。
 - Web 服务日志可能包含带登录令牌的访问地址，请勿公开分享日志内容。
 - API 密钥与自定义 API 地址从环境变量读取，不会写入设置文件。
@@ -185,6 +186,13 @@ DshStarter 为非官方第三方启动器，与 DeepSeek 无关联，也未获�
 
 本项目基于 [MIT 许可证](LICENSE) 发布。Copyright (c) 2026 KanbaraFu。
 
-## 版本
+## 更新日志
 
+- `v0.1.0`：
+  - “安装与环境”页将“检查最新版本”改为“检查 latest 版本”“检查 next 版本”“检查 alpha 版本”三个按钮，分别查询对应 npm dist-tag，并显示各自版本及与当前已安装版本的比较。
+  - “安装最新版”改为“安装 latest 版本”“安装 next 版本”“安装 alpha 版本”三个按钮，分别执行 `npm install -g @deepseek-ai/dsh@latest`、`@next`、`@alpha`。
+  - 新增“检查所有可用版本”按钮，执行 `npm view @deepseek-ai/dsh versions` 并展示完整版本列表。
+  - 新增 npm registry dist-tag 查询与缓存支持，清理缓存时同步清除 dsh 各标签版本缓存。
+  - `dsh.cmd` 同步新增 latest / next / alpha 版本检查与安装、检查所有可用版本，并更新帮助信息、缓存清理与安装菜单说明。
+  - 版本号升级至 `v0.1.0`。
 - `v0.0.1`：首个发行版本。

@@ -85,10 +85,10 @@ echo   [6] 查看组合配置（dump-config）
 echo   [7] 环境自检
 echo   [8] 配置与数据目录
 echo   [9] 切换启动工作目录
-echo   [10] 安装 / 更新 dsh（最新版或指定版本）
+echo   [10] 安装 / 更新 dsh（latest / next / alpha / 指定版本）
 echo   [A] 卸载 dsh
 echo   [B] 命令行模式（先选目录，输入 exit 返回）
-echo   [C] 清除内存缓存（插件列表 / 版本 / 环境 / dsh 最新版本）
+echo   [C] 清除内存缓存（插件列表 / 版本 / 环境 / dsh 各标签版本）
 echo   [0] 退出
 echo.
 echo   ------------------------------------------------------------
@@ -1199,17 +1199,29 @@ echo.
 echo   安装包: @deepseek-ai/dsh
 echo   提示: 安装或更新前，请先停止正在运行的 dsh / Web 服务。
 echo.
-echo   [1] 安装最新版本（npm install -g @deepseek-ai/dsh@latest）
-echo   [2] 安装指定版本（npm install -g @deepseek-ai/dsh@版本号）
-echo   [3] 查看 dsh 最新版本
+echo   [1] 安装 latest 版本（npm install -g @deepseek-ai/dsh@latest）
+echo   [2] 安装 next 版本（npm install -g @deepseek-ai/dsh@next）
+echo   [3] 安装 alpha 版本（npm install -g @deepseek-ai/dsh@alpha）
+echo   [4] 安装指定版本（npm install -g @deepseek-ai/dsh@版本号）
+echo   [5] 检查 latest 版本
+echo   [6] 检查 next 版本
+echo   [7] 检查 alpha 版本
+echo   [8] 检查所有可用版本（npm view @deepseek-ai/dsh versions）
 echo   [0] 返回主面板（直接回车亦可）
 echo.
 set "ICHOICE="
 set /p "ICHOICE=请选择（直接回车返回主面板）: "
 if not defined ICHOICE goto :menu
+set "ICHOICE=%ICHOICE:"=%"
+if not defined ICHOICE goto :menu
 if "!ICHOICE!"=="1" goto :install_latest
-if "!ICHOICE!"=="2" goto :install_version
-if "!ICHOICE!"=="3" goto :check_dsh_latest
+if "!ICHOICE!"=="2" goto :install_next
+if "!ICHOICE!"=="3" goto :install_alpha
+if "!ICHOICE!"=="4" goto :install_version
+if "!ICHOICE!"=="5" goto :check_dsh_latest
+if "!ICHOICE!"=="6" goto :check_dsh_next
+if "!ICHOICE!"=="7" goto :check_dsh_alpha
+if "!ICHOICE!"=="8" goto :check_dsh_all_versions
 if "!ICHOICE!"=="0" goto :menu
 echo.
 echo [提示] 无效的选项: !ICHOICE!
@@ -1217,9 +1229,21 @@ call :pause_any
 goto :install_menu
 
 :check_dsh_latest
+set "CHECK_TAG=latest"
+goto :check_dsh_tag
+
+:check_dsh_next
+set "CHECK_TAG=next"
+goto :check_dsh_tag
+
+:check_dsh_alpha
+set "CHECK_TAG=alpha"
+goto :check_dsh_tag
+
+:check_dsh_tag
 cls
 echo ============================================================
-echo                    查看 dsh 最新版本
+echo                   检查 dsh !CHECK_TAG! 版本
 echo ============================================================
 echo.
 echo   当前环境:
@@ -1229,15 +1253,18 @@ if defined REAL_DSH echo   当前路径  : %REAL_DSH%
 if not defined REAL_DSH echo   当前 dsh  : 未安装
 echo   安装包    : @deepseek-ai/dsh
 echo.
-if defined CACHE_DSH_LATEST (
-    set "DVER=!DSH_LATEST_VER!"
+set "TAG_CACHE_KEY=DSH_TAG_CACHE_%CHECK_TAG%"
+set "TAG_VER_KEY=DSH_TAG_VER_%CHECK_TAG%"
+call set "TAG_CACHED=%%%TAG_CACHE_KEY%%%"
+if defined TAG_CACHED (
+    call set "DVER=%%%TAG_VER_KEY%%%"
     echo   [缓存] 使用内存缓存中的查询结果，跳过重复查询（主面板按 C 可清除）。
     echo.
-    goto :check_dsh_latest_result
+    goto :check_dsh_tag_result
 )
 where node >nul 2>nul
 if errorlevel 1 (
-    echo [错误] 未找到 node 命令，无法查询最新版本。
+    echo [错误] 未找到 node 命令，无法查询 !CHECK_TAG! 版本。
     echo        请检查 Node.js 安装与 PATH 配置。
     call :pause_any
     goto :install_menu
@@ -1248,8 +1275,9 @@ if errorlevel 1 (
     call :pause_any
     goto :install_menu
 )
-echo   正在向 npm registry 查询 @deepseek-ai/dsh 最新版本，请稍候...
+echo   正在向 npm registry 查询 @deepseek-ai/dsh 的 !CHECK_TAG! 版本，请稍候...
 set "DSH_QUERY_DSH=1"
+set "DSH_QUERY_TAG=!CHECK_TAG!"
 set "DVER="
 set "DSTAT="
 for /f "tokens=1-2 delims=|" %%A in ('node "%LATEST_JS%" 2^>nul') do (
@@ -1257,46 +1285,98 @@ for /f "tokens=1-2 delims=|" %%A in ('node "%LATEST_JS%" 2^>nul') do (
     set "DVER=%%B"
 )
 set "DSH_QUERY_DSH="
+set "DSH_QUERY_TAG="
 call :cleanup_latest_js
 echo.
 if not "!DSTAT!"=="DSHOK" (
-    echo [错误] 无法从 npm registry 获取 dsh 最新版本。
+    echo [错误] 无法从 npm registry 获取 dsh 的 !CHECK_TAG! 版本。
     echo        请检查网络连接或稍后重试。
     call :pause_any
     goto :install_menu
 )
-set "DSH_LATEST_VER=!DVER!"
-set "CACHE_DSH_LATEST=1"
-:check_dsh_latest_result
-echo   dsh 最新版本 : !DVER!
+call set "DSH_TAG_VER_%CHECK_TAG%=!DVER!"
+call set "DSH_TAG_CACHE_%CHECK_TAG%=1"
+:check_dsh_tag_result
+echo   dsh !CHECK_TAG! 版本 : !DVER!
 if not defined REAL_DSH (
     echo.
-    echo [提示] 当前尚未安装 dsh，可返回选 [1] 安装最新版本 !DVER!。
+    echo [提示] 当前尚未安装 dsh，可返回安装菜单选择对应选项安装 !DVER!。
     call :pause_any
     goto :install_menu
 )
 if /i "!DVER!"=="!DSH_VER!" (
     echo.
-    echo [已是最新] 当前版本 !DSH_VER! 已是 npm 上的最新版本。
+    echo [版本相同] 当前版本 !DSH_VER! 与 !CHECK_TAG! 版本相同。
 ) else (
-    echo   更新后版本   : !DVER!
+    echo   当前版本     : !DSH_VER!
     echo.
-    echo [可更新] 当前版本 !DSH_VER! 与最新版本 !DVER! 不同。
-    echo          可返回选 [1] 安装最新版本，或选 [2] 安装指定版本 !DVER!。
+    set "TAG_MENU=1"
+    if /i "!CHECK_TAG!"=="next" set "TAG_MENU=2"
+    if /i "!CHECK_TAG!"=="alpha" set "TAG_MENU=3"
+    echo [版本不同] 当前版本 !DSH_VER! 与 !CHECK_TAG! 版本 !DVER! 不同。
+    echo          可返回选 [!TAG_MENU!] 安装 !CHECK_TAG! 版本，或选 [4] 安装指定版本 !DVER!。
+)
+set "CHECK_TAG="
+set "TAG_CACHE_KEY="
+set "TAG_VER_KEY="
+set "TAG_CACHED="
+set "TAG_MENU="
+call :pause_any
+goto :install_menu
+
+:check_dsh_all_versions
+cls
+echo ============================================================
+echo                检查 dsh 所有可用版本
+echo ============================================================
+echo.
+echo   当前环境:
+call :show_node_version
+echo   安装包  : @deepseek-ai/dsh
+echo.
+where npm >nul 2>nul
+if errorlevel 1 (
+    echo [错误] 未找到 npm 命令，无法查询可用版本。
+    echo        请检查 Node.js 安装与 PATH 配置。
+    call :pause_any
+    goto :install_menu
+)
+echo   正在执行:
+echo     npm view @deepseek-ai/dsh versions
+echo.
+call npm view @deepseek-ai/dsh versions
+if errorlevel 1 (
+    echo.
+    echo [失败] 查询所有可用版本未完成，请检查上方输出与网络连接。
+) else (
+    echo.
+    echo [完成] 以上为 @deepseek-ai/dsh 的所有可用版本。
 )
 call :pause_any
 goto :install_menu
 
 :install_latest
+set "INSTALL_TAG=latest"
+goto :install_tag
+
+:install_next
+set "INSTALL_TAG=next"
+goto :install_tag
+
+:install_alpha
+set "INSTALL_TAG=alpha"
+goto :install_tag
+
+:install_tag
 cls
-echo ======================== 安装最新版 dsh ========================
+echo ======================== 安装 !INSTALL_TAG! 版本 dsh ========================
 echo.
 echo   当前环境:
 call :show_node_version
 echo   当前 dsh  : %DSH_VER%
 echo.
 echo   即将执行:
-echo     npm install -g @deepseek-ai/dsh@latest
+echo     npm install -g @deepseek-ai/dsh@!INSTALL_TAG!
 echo.
 where npm >nul 2>nul
 if errorlevel 1 (
@@ -1309,7 +1389,7 @@ set "YN="
 set /p "YN=确认安装? (Y/N): "
 if /i not "!YN!"=="Y" goto :install_menu
 echo.
-call npm install -g @deepseek-ai/dsh@latest
+call npm install -g @deepseek-ai/dsh@!INSTALL_TAG!
 if errorlevel 1 (
     echo.
     echo [失败] 安装未完成，请检查上方输出。
@@ -1319,6 +1399,7 @@ if errorlevel 1 (
     echo [完成] 当前 dsh 版本: !DSH_VER!
     echo        真实 CLI 路径: !REAL_DSH!
 )
+set "INSTALL_TAG="
 call :pause_any
 goto :install_menu
 
@@ -1450,7 +1531,7 @@ rem ---- 公共: 生成并清理 npm 最新版本查询脚本 ----
 set "LATEST_TMP=%TEMP%\dsh_latest_%RANDOM%%RANDOM%"
 set "LATEST_B64=%LATEST_TMP%.b64"
 set "LATEST_JS=%LATEST_TMP%.js"
-set "JSB64=Y29uc3QgZnM9cmVxdWlyZSgnZnMnKSxvcz1yZXF1aXJlKCdvcycpLHBhdGg9cmVxdWlyZSgncGF0aCcpOwpsZXQgcmVnPSdodHRwczovL3JlZ2lzdHJ5Lm5wbWpzLm9yZy8nOwp0cnl7Y29uc3QgcmM9ZnMucmVhZEZpbGVTeW5jKHBhdGguam9pbihvcy5ob21lZGlyKCksJy5ucG1yYycpLCd1dGY4Jyk7Y29uc3QgbT1yYy5tYXRjaCgvXltcc10qcmVnaXN0cnlbXHNdKj1bXHNdKihcUyspL20pO2lmKG0pcmVnPW1bMV19Y2F0Y2goZSl7fQppZihyZWcuc2xpY2UoLTEpIT09Jy8nKXJlZys9Jy8nOwphc3luYyBmdW5jdGlvbiBsYXRlc3RPZihuLG1zKXsKIGNvbnN0IGN0bD1uZXcgQWJvcnRDb250cm9sbGVyKCk7Y29uc3QgdG09c2V0VGltZW91dCgoKT0+Y3RsLmFib3J0KCksbXN8fDE1MDAwKTsKIHRyeXsKICAgY29uc3Qgcj1hd2FpdCBmZXRjaChyZWcrbisnL2xhdGVzdCcse3NpZ25hbDpjdGwuc2lnbmFsfSk7CiAgIGlmKHIub2spe2NvbnN0IGo9YXdhaXQgci5qc29uKCk7aWYoaiYmai52ZXJzaW9uKXJldHVybiBqLnZlcnNpb259CiB9Y2F0Y2goZSl7fQogZmluYWxseXtjbGVhclRpbWVvdXQodG0pfQogcmV0dXJuICcnOwp9Cihhc3luYygpPT57CiBpZihwcm9jZXNzLmVudi5EU0hfUVVFUllfRFNIPT09JzEnKXsKICAgY29uc3Qgdj1hd2FpdCBsYXRlc3RPZignQGRlZXBzZWVrLWFpL2RzaCcsMTUwMDApOwogICBpZih2KWNvbnNvbGUubG9nKCdEU0hPS3wnK3YpO2Vsc2UgY29uc29sZS5sb2coJ0RTSEVSUnwnKTsKICAgcmV0dXJuOwogfQogY29uc3QgaG9tZT1wcm9jZXNzLmVudi5EU0hfSE9NRXx8cGF0aC5qb2luKG9zLmhvbWVkaXIoKSwnLmRzaCcpOwogY29uc3QgcHJvZj1wYXRoLmpvaW4oaG9tZSwncHJvZmlsZXMnLHByb2Nlc3MuZW52LkRTSF9QUk9GSUxFfHwnd2ViJyk7CiBsZXQgZGVwcz17fTsKIHRyeXtkZXBzPShKU09OLnBhcnNlKGZzLnJlYWRGaWxlU3luYyhwYXRoLmpvaW4ocHJvZiwncGFja2FnZS5qc29uJyksJ3V0ZjgnKSkuZGVwZW5kZW5jaWVzKXx8e319Y2F0Y2goZSl7Y29uc29sZS5sb2coJ0V8Tk9fUEFDS0FHRV9KU09OJyk7cHJvY2Vzcy5leGl0KDIpfQogZnVuY3Rpb24gY3VyKG4pe3RyeXtyZXR1cm4gSlNPTi5wYXJzZShmcy5yZWFkRmlsZVN5bmMocGF0aC5qb2luKHByb2YsJ25vZGVfbW9kdWxlcycsLi4ubi5zcGxpdCgnLycpLCdwYWNrYWdlLmpzb24nKSwndXRmOCcpKS52ZXJzaW9ufWNhdGNoKGUpe3JldHVybiAnPyd9fQogY29uc3Qgb25seVJhdz1wcm9jZXNzLmVudi5EU0hfUVVFUllfUEtHfHwnJzsKIGxldCBvbmx5PScnOwogaWYob25seVJhdyl7CiAgIGlmKCFuZXcgUmVnRXhwKCdeW0EtWmEtejAtOUAvLl8tXSskJykudGVzdChvbmx5UmF3KSl7Y29uc29sZS5sb2coJ0JBRE5BTUV8fHx8Jyk7cmV0dXJufQogICBjb25zdCBoaXQ9T2JqZWN0LmtleXMoZGVwcykuZmluZChrPT5rLnRvTG93ZXJDYXNlKCk9PT1vbmx5UmF3LnRvTG93ZXJDYXNlKCkpOwogICBpZighaGl0KXtjb25zb2xlLmxvZygnTk9URk9VTkR8fHx8Jyk7cmV0dXJufQogICBvbmx5PWhpdDsKIH0KIGNvbnN0IG5hbWVzPW9ubHk/W29ubHldOk9iamVjdC5rZXlzKGRlcHMpLnNvcnQoKTsKIGlmKCFuYW1lcy5sZW5ndGgpe2NvbnNvbGUubG9nKCdFfEVNUFRZJyk7cmV0dXJufQogY29uc3Qgcm93cz1hd2FpdCBQcm9taXNlLmFsbChuYW1lcy5tYXAoYXN5bmMgbj0+ewogICBjb25zdCBjPWN1cihuKTtsZXQgbGF0ZXN0PWF3YWl0IGxhdGVzdE9mKG4sMTUwMDApO2xldCBzdD0nRVJSJzsKICAgaWYobGF0ZXN0KXtzdD0oYz09PWxhdGVzdCk/J1NBTUUnOidORVcnfWVsc2V7bGF0ZXN0PSctJ30KICAgcmV0dXJuIFtuLGMsbGF0ZXN0LHN0XTsKIH0pKTsKIGlmKG9ubHkpe2NvbnNvbGUubG9nKCdGT1VORHwnK3Jvd3NbMF0uam9pbignfCcpKTtyZXR1cm59CiBjb25zdCBwYWRUPShzLHcpPT5zKycjJy5yZXBlYXQoTWF0aC5tYXgoMSx3LXMubGVuZ3RoKSk7CiByb3dzLmZvckVhY2goeD0+Y29uc29sZS5sb2coeFswXS5wYWRFbmQoMjYpKyd8Jyt4WzFdLnBhZEVuZCgxMikrJ3wnK3hbMl0ucGFkRW5kKDEyKSsnfCcreFszXSsnfCcrcGFkVCh4WzBdLDI4KSsnfCcrcGFkVCh4WzFdLDEwKSsnfCcrcGFkVCh4WzJdLDEyKSkpOwp9KSgpOwo="
+set "JSB64=Y29uc3QgZnM9cmVxdWlyZSgnZnMnKSxvcz1yZXF1aXJlKCdvcycpLHBhdGg9cmVxdWlyZSgncGF0aCcpOwpsZXQgcmVnPSdodHRwczovL3JlZ2lzdHJ5Lm5wbWpzLm9yZy8nOwp0cnl7Y29uc3QgcmM9ZnMucmVhZEZpbGVTeW5jKHBhdGguam9pbihvcy5ob21lZGlyKCksJy5ucG1yYycpLCd1dGY4Jyk7Y29uc3QgbT1yYy5tYXRjaCgvXltcc10qcmVnaXN0cnlbXHNdKj1bXHNdKihcUyspL20pO2lmKG0pcmVnPW1bMV19Y2F0Y2goZSl7fQppZihyZWcuc2xpY2UoLTEpIT09Jy8nKXJlZys9Jy8nOwphc3luYyBmdW5jdGlvbiBsYXRlc3RPZihuLG1zLHRhZyl7CiBjb25zdCBjdGw9bmV3IEFib3J0Q29udHJvbGxlcigpO2NvbnN0IHRtPXNldFRpbWVvdXQoKCk9PmN0bC5hYm9ydCgpLG1zfHwxNTAwMCk7CiB0cnl7CiAgIGNvbnN0IHI9YXdhaXQgZmV0Y2gocmVnK24rJy8nK2VuY29kZVVSSUNvbXBvbmVudCh0YWd8fCdsYXRlc3QnKSx7c2lnbmFsOmN0bC5zaWduYWx9KTsKICAgaWYoci5vayl7Y29uc3Qgaj1hd2FpdCByLmpzb24oKTtpZihqJiZqLnZlcnNpb24pcmV0dXJuIGoudmVyc2lvbn0KIH1jYXRjaChlKXt9CiBmaW5hbGx5e2NsZWFyVGltZW91dCh0bSl9CiByZXR1cm4gJyc7Cn0KKGFzeW5jKCk9PnsKIGlmKHByb2Nlc3MuZW52LkRTSF9RVUVSWV9EU0g9PT0nMScpewogICBjb25zdCB0YWdSYXc9cHJvY2Vzcy5lbnYuRFNIX1FVRVJZX1RBR3x8J2xhdGVzdCc7CiAgIGlmKCEvXltBLVphLXpdW0EtWmEtejAtOS5fLV0qJC8udGVzdCh0YWdSYXcpKXtjb25zb2xlLmxvZygnRFNIRVJSfCcpO3JldHVybn0KICAgY29uc3Qgdj1hd2FpdCBsYXRlc3RPZignQGRlZXBzZWVrLWFpL2RzaCcsMTUwMDAsdGFnUmF3KTsKICAgaWYodiljb25zb2xlLmxvZygnRFNIT0t8Jyt2KTtlbHNlIGNvbnNvbGUubG9nKCdEU0hFUlJ8Jyk7CiAgIHJldHVybjsKIH0KIGNvbnN0IGhvbWU9cHJvY2Vzcy5lbnYuRFNIX0hPTUV8fHBhdGguam9pbihvcy5ob21lZGlyKCksJy5kc2gnKTsKIGNvbnN0IHByb2Y9cGF0aC5qb2luKGhvbWUsJ3Byb2ZpbGVzJyxwcm9jZXNzLmVudi5EU0hfUFJPRklMRXx8J3dlYicpOwogbGV0IGRlcHM9e307CiB0cnl7ZGVwcz0oSlNPTi5wYXJzZShmcy5yZWFkRmlsZVN5bmMocGF0aC5qb2luKHByb2YsJ3BhY2thZ2UuanNvbicpLCd1dGY4JykpLmRlcGVuZGVuY2llcyl8fHt9fWNhdGNoKGUpe2NvbnNvbGUubG9nKCdFfE5PX1BBQ0tBR0VfSlNPTicpO3Byb2Nlc3MuZXhpdCgyKX0KIGZ1bmN0aW9uIGN1cihuKXt0cnl7cmV0dXJuIEpTT04ucGFyc2UoZnMucmVhZEZpbGVTeW5jKHBhdGguam9pbihwcm9mLCdub2RlX21vZHVsZXMnLC4uLm4uc3BsaXQoJy8nKSwncGFja2FnZS5qc29uJyksJ3V0ZjgnKSkudmVyc2lvbn1jYXRjaChlKXtyZXR1cm4gJz8nfX0KIGNvbnN0IG9ubHlSYXc9cHJvY2Vzcy5lbnYuRFNIX1FVRVJZX1BLR3x8Jyc7CiBsZXQgb25seT0nJzsKIGlmKG9ubHlSYXcpewogICBpZighbmV3IFJlZ0V4cCgnXltBLVphLXowLTlALy5fLV0rJCcpLnRlc3Qob25seVJhdykpe2NvbnNvbGUubG9nKCdCQUROQU1FfHx8fCcpO3JldHVybn0KICAgY29uc3QgaGl0PU9iamVjdC5rZXlzKGRlcHMpLmZpbmQoaz0+ay50b0xvd2VyQ2FzZSgpPT09b25seVJhdy50b0xvd2VyQ2FzZSgpKTsKICAgaWYoIWhpdCl7Y29uc29sZS5sb2coJ05PVEZPVU5EfHx8fCcpO3JldHVybn0KICAgb25seT1oaXQ7CiB9CiBjb25zdCBuYW1lcz1vbmx5P1tvbmx5XTpPYmplY3Qua2V5cyhkZXBzKS5zb3J0KCk7CiBpZighbmFtZXMubGVuZ3RoKXtjb25zb2xlLmxvZygnRXxFTVBUWScpO3JldHVybn0KIGNvbnN0IHJvd3M9YXdhaXQgUHJvbWlzZS5hbGwobmFtZXMubWFwKGFzeW5jIG49PnsKICAgY29uc3QgYz1jdXIobik7bGV0IGxhdGVzdD1hd2FpdCBsYXRlc3RPZihuLDE1MDAwKTtsZXQgc3Q9J0VSUic7CiAgIGlmKGxhdGVzdCl7c3Q9KGM9PT1sYXRlc3QpPydTQU1FJzonTkVXJ31lbHNle2xhdGVzdD0nLSd9CiAgIHJldHVybiBbbixjLGxhdGVzdCxzdF07CiB9KSk7CiBpZihvbmx5KXtjb25zb2xlLmxvZygnRk9VTkR8Jytyb3dzWzBdLmpvaW4oJ3wnKSk7cmV0dXJufQogY29uc3QgcGFkVD0ocyx3KT0+cysnIycucmVwZWF0KE1hdGgubWF4KDEsdy1zLmxlbmd0aCkpOwogcm93cy5mb3JFYWNoKHg9PmNvbnNvbGUubG9nKHhbMF0ucGFkRW5kKDI2KSsnfCcreFsxXS5wYWRFbmQoMTIpKyd8Jyt4WzJdLnBhZEVuZCgxMikrJ3wnK3hbM10rJ3wnK3BhZFQoeFswXSwyOCkrJ3wnK3BhZFQoeFsxXSwxMCkrJ3wnK3BhZFQoeFsyXSwxMikpKTsKfSkoKTsK"
 >"%LATEST_B64%" echo !JSB64!
 certutil -decode "%LATEST_B64%" "%LATEST_JS%" >nul 2>nul
 if exist "%LATEST_JS%" exit /b 0
@@ -1601,7 +1682,7 @@ goto :eof
 if defined REAL_DSH goto :eof
 echo.
 echo [提示] 当前未安装 dsh（找不到真实 CLI）。
-echo        请先回到主面板选择 [10] 安装最新版或指定版本。
+echo        请先回到主面板选择 [10] 安装 latest / next / alpha 或指定版本。
 echo.
 call :pause_any
 exit /b 1
@@ -1631,6 +1712,8 @@ echo   3 关闭 Web 界面            4 无界面执行任务
 echo   5 插件管理                 6 查看组合配置
 echo   7 环境自检                 8 配置与数据目录
 echo   9 切换启动工作目录         10 安装/更新 dsh
+echo   安装菜单: 1 latest / 2 next / 3 alpha / 4 指定版本
+echo             5 检查 latest / 6 检查 next / 7 检查 alpha / 8 所有可用版本
 echo   A 卸载 dsh                 B 命令行模式（先选目录）
 echo   C 清除内存缓存             0 退出
 echo.
@@ -1810,14 +1893,20 @@ set "CL_DL="
 if defined CACHE_PLUG_LIST set "CL_PL=已安装插件列表"
 if defined CACHE_PLUG_VERS set "CL_PV=插件版本信息"
 if defined CACHE_ENV_INFO set "CL_ENV=环境信息（Node / npm 版本）"
-if defined CACHE_DSH_LATEST set "CL_DL=dsh 最新版本"
+if defined DSH_TAG_CACHE_latest set "CL_DL=dsh 各标签版本（latest / next / alpha）"
+if defined DSH_TAG_CACHE_next set "CL_DL=dsh 各标签版本（latest / next / alpha）"
+if defined DSH_TAG_CACHE_alpha set "CL_DL=dsh 各标签版本（latest / next / alpha）"
 set "CACHE_PLUG_LIST="
 set "CACHE_PLUG_VERS="
 set "CACHE_ENV_INFO="
-set "CACHE_DSH_LATEST="
+set "DSH_TAG_CACHE_latest="
+set "DSH_TAG_CACHE_next="
+set "DSH_TAG_CACHE_alpha="
+set "DSH_TAG_VER_latest="
+set "DSH_TAG_VER_next="
+set "DSH_TAG_VER_alpha="
 set "PLL_N=0"
 set "COUNT=0"
-set "DSH_LATEST_VER="
 set "NODE_VER_S="
 set "NPM_VER_S="
 set "CL_ANY="
@@ -1835,7 +1924,7 @@ if not defined CL_ANY (
     if defined CL_DL echo   - !CL_DL!
 )
 echo.
-echo   说明: 清除后，再次查看插件列表、插件版本、环境信息或 dsh 最新版本时会重新查询。
+echo   说明: 清除后，再次查看插件列表、插件版本、环境信息或 dsh 各标签版本时会重新查询。
 call :pause_any
 goto :menu
 

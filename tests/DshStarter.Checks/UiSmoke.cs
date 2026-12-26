@@ -405,7 +405,7 @@ namespace DshStarter.Checks
             }
             AppSettings lowerSettings = new AppSettings { NodePathOverride = lowerExe };
             NodeInfo lowerInfo = new NodeLocator(new LauncherOptions(), lowerSettings).Probe(false);
-            string display = lowerInfo.Found ? lowerInfo.DisplayVersion : "v0.0.1";
+            string display = lowerInfo.Found ? lowerInfo.DisplayVersion : "v0.1.0";
             WriteSettings(lowerExe);
             string home = Path.Combine(tempRoot, "home-lower-node");
             Directory.CreateDirectory(home);
@@ -473,7 +473,7 @@ namespace DshStarter.Checks
                 Console.WriteLine("    main title: " + WindowText(main));
                 BringToFront(main);
                 Thread.Sleep(700);
-                Check("gui: sidebar shows version v0.0.1", FindChildContaining(main, "v0.0.1", false, true) != IntPtr.Zero);
+                Check("gui: sidebar shows version v0.1.0", FindChildContaining(main, "v0.1.0", false, true) != IntPtr.Zero);
                 Check("gui: sidebar missing-node hint hidden when Node present", FindChildContaining(main, "未检测到 Node.js", false, true) == IntPtr.Zero);
 
                 bool currentIsAdmin = IsCurrentProcessAdmin();
@@ -681,7 +681,7 @@ namespace DshStarter.Checks
                 string[][] pages =
                 {
                     new[] { "插件管理", "13-plugins.png", "刷新列表" },
-                    new[] { "安装与环境", "14-environment.png", "检查最新版本" },
+                    new[] { "安装与环境", "14-environment.png", "检查 latest 版本" },
                     new[] { "数据与命令行", "15-tools.png", "打开交互式 CMD" },
                     new[] { "运行任务", "16-tasks.png", "清空日志" }
                 };

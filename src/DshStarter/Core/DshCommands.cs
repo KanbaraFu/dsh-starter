@@ -30,9 +30,14 @@ namespace DshStarter.Core
             return new List<string> { "--profile", LauncherOptions.Profile, "--dump-config" };
         }
 
+        public static List<string> BuildNpmInstallTagArguments(string tag)
+        {
+            return new List<string> { "install", "-g", LauncherOptions.PackageName + "@" + tag };
+        }
+
         public static List<string> BuildNpmInstallLatestArguments()
         {
-            return new List<string> { "install", "-g", LauncherOptions.PackageName + "@latest" };
+            return BuildNpmInstallTagArguments("latest");
         }
 
         public static List<string> BuildNpmInstallVersionArguments(string normalizedVersion)
@@ -43,6 +48,11 @@ namespace DshStarter.Core
         public static List<string> BuildNpmUninstallArguments()
         {
             return new List<string> { "uninstall", "-g", LauncherOptions.PackageName };
+        }
+
+        public static List<string> BuildNpmViewVersionsArguments()
+        {
+            return new List<string> { "view", LauncherOptions.PackageName, "versions" };
         }
     }
 }

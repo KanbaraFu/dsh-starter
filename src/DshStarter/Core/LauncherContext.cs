@@ -411,6 +411,11 @@ namespace DshStarter.Core
             return await Registry.GetLatestVersionAsync(LauncherOptions.PackageName, useCache, cancellationToken).ConfigureAwait(false);
         }
 
+        public async Task<string> GetDshVersionByTagAsync(string tag, bool useCache, CancellationToken cancellationToken)
+        {
+            return await Registry.GetTaggedVersionAsync(LauncherOptions.PackageName, tag, useCache, cancellationToken).ConfigureAwait(false);
+        }
+
         public async Task<string> GetPluginLatestVersionAsync(string packageName, bool useCache, CancellationToken cancellationToken)
         {
             return await Registry.GetLatestVersionAsync(packageName, useCache, cancellationToken).ConfigureAwait(false);

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**Release: v0.0.1**
+**Release: v0.1.0**
 
 DshStarter is a Windows desktop launcher for DeepSeek Harness (`@deepseek-ai/dsh`). It bundles environment checks, dsh installation and maintenance, multi-instance Web services, plugin management, headless tasks and common command-line helpers into a single WinForms application.
 
@@ -30,8 +30,9 @@ DshStarter is a Windows desktop launcher for DeepSeek Harness (`@deepseek-ai/dsh
   - Scans and identifies `node.exe` listeners, recognizes HTML Web UIs (including token-protected dsh pages), and can stop external node listeners with confirmation.
   - Stopping a managed service only stops the selected port; closing the app offers to stop all managed services.
 - **dsh installation and maintenance**:
-  - Check the latest `@deepseek-ai/dsh` version from the npm registry.
-  - Install the latest version, install a specific version, uninstall via npm, and view the resolved configuration (`--profile web --dump-config`).
+  - Check the `latest`, `next` and `alpha` versions of `@deepseek-ai/dsh` from the npm registry.
+  - Check all available versions (`npm view @deepseek-ai/dsh versions`).
+  - Install the `latest`, `next` or `alpha` version, install a specific version, uninstall via npm, and view the resolved configuration (`--profile web --dump-config`).
   - Operations that change global npm packages require confirmation and show command output in the maintenance log.
 - **Plugin management**:
   - Lists plugins in the `web` profile (`dsh plugin --profile web list --depth 0 --json`).
@@ -67,7 +68,7 @@ DshStarter is a Windows desktop launcher for DeepSeek Harness (`@deepseek-ai/dsh
 
 ### Downloading
 
-Download prebuilt executables from the [Releases](https://github.com/KanbaraFu/dsh-starter/releases) page (release `v0.0.1`):
+Download prebuilt executables from the [Releases](https://github.com/KanbaraFu/dsh-starter/releases) page (release `v0.1.0`):
 
 | Variant | File | Runtime requirement |
 | --- | --- | --- |
@@ -168,13 +169,13 @@ Launches the real executables, drives the WinForms UI through Win32 messages/mou
 │  ├─ Program.cs        Pure and integration checks
 │  └─ UiSmoke.cs        Real-executable UI smoke checks
 ├─ build.ps1            Build and publish script
-├─ dsh.cmd              Original batch launcher script, preserved unchanged
+├─ dsh.cmd              Batch launcher panel (supports latest / next / alpha checks and installs, etc.)
 └─ .gitignore
 ```
 
 ## Notes
 
-- The original `dsh.cmd` is kept unchanged in the repository as a reference; DshStarter does not modify it.
+- The repository's `dsh.cmd` is a standalone batch launcher panel that supports checking and installing the `latest`, `next` and `alpha` versions, as well as listing all available versions via `npm view @deepseek-ai/dsh versions`.
 - Installing, updating or uninstalling dsh and plugins changes the global npm environment and is always preceded by a confirmation dialog.
 - Web service logs may contain access URLs with login tokens. Avoid sharing logs publicly.
 - API keys and custom API base URLs are read from environment variables and are not stored in the settings file.
@@ -187,6 +188,13 @@ DshStarter is an unofficial third-party launcher and is not affiliated with, end
 
 Released under the [MIT License](LICENSE). Copyright (c) 2026 KanbaraFu.
 
-## Version
+## Changelog
 
-- `v0.0.1` — initial release.
+- `v0.1.0`:
+  - On the Environment page, replaced "Check latest version" with three buttons: "Check latest version", "Check next version" and "Check alpha version"; each queries the matching npm dist-tag and shows its version alongside a comparison with the currently installed version.
+  - Replaced "Install latest" with three buttons: "Install latest version", "Install next version" and "Install alpha version", running `npm install -g @deepseek-ai/dsh@latest`, `@next` and `@alpha` respectively.
+  - Added a "Check all available versions" button that runs `npm view @deepseek-ai/dsh versions` and displays the complete version list.
+  - Added npm registry dist-tag querying and caching; clearing the cache now also clears the cached dsh tag versions.
+  - Updated `dsh.cmd` with latest / next / alpha version checks and installs, the all-available-versions query, plus updated help text, cache clearing and install menu descriptions.
+  - Bumped the version to `v0.1.0`.
+- `v0.0.1`: initial release.

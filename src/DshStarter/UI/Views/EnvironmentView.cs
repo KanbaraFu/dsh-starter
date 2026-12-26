@@ -10,26 +10,31 @@ namespace DshStarter.UI.Views
 {
     public sealed class EnvironmentView : PageView
     {
+        private static readonly string[] ReleaseTags = { "latest", "next", "alpha" };
+
         private readonly LogBox _envLog;
-        private readonly Label _latestLabel;
+        private readonly Label _versionLabel;
         private readonly RButton _refreshEnv;
-        private readonly RButton _checkLatest;
-        private readonly RButton _installLatest;
+        private readonly List<RButton> _checkTagButtons = new List<RButton>();
+        private readonly RButton _checkAllVersions;
+        private readonly List<RButton> _installTagButtons = new List<RButton>();
         private readonly RButton _installVersion;
         private readonly RButton _uninstall;
         private readonly RButton _dumpConfig;
         private readonly RButton _clearCache;
         private readonly RButton _cancelOp;
         private readonly LogBox _log;
+        private readonly Dictionary<string, string> _tagVersions =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         private CancellationTokenSource _cts;
         private bool _busy;
-        private string _latestVersion;
 
         public EnvironmentView(LauncherContext context) : base(context)
         {
             _envLog = new LogBox();
-            _latestLabel = new Label
+            for (int i = 0; i < ReleaseTags.Length; i++) _tagVersions[ReleaseTags[i]] = null;
+            _versionLabel = new Label
             {
                 Font = Theme.Font(8.5f),
                 ForeColor = Theme.Muted,
@@ -37,18 +42,26 @@ namespace DshStarter.UI.Views
                 AutoSize = false,
                 AutoEllipsis = true,
                 Dock = DockStyle.Fill,
-                Height = 20,
-                Text = "dsh 最新版本：未查询",
+                Height = 58,
+                Text = "dsh latest：未查询\r\ndsh next：未查询\r\ndsh alpha：未查询",
                 UseMnemonic = false
             };
             _refreshEnv = Ui.Button("刷新", ButtonKind.Secondary, 72, Color.White, 30);
             _refreshEnv.Click += async delegate { await RefreshEnvironmentAsync(true); };
-            _checkLatest = Ui.Button("检查最新版本", ButtonKind.Secondary, 108);
-            _checkLatest.Click += async delegate { await CheckLatestAsync(); };
-            _installLatest = Ui.Button("安装最新版", ButtonKind.Primary, 104);
-            _installLatest.Click += OnInstallLatestClick;
+            for (int i = 0; i < ReleaseTags.Length; i++)
+            {
+                string tag = ReleaseTags[i];
+                RButton checkButton = Ui.Button("检查 " + tag + " 版本", ButtonKind.Secondary, 108);
+                checkButton.Click += async delegate { await CheckTagAsync(tag); };
+                _checkTagButtons.Add(checkButton);
+                RButton installButton = Ui.Button("安装 " + tag + " 版本", ButtonKind.Primary, 112);
+                installButton.Click += delegate { OnInstallTagClick(tag); };
+                _installTagButtons.Add(installButton);
+            }
             _installVersion = Ui.Button("安装指定版本...", ButtonKind.Secondary, 120);
             _installVersion.Click += OnInstallVersionClick;
+            _checkAllVersions = Ui.Button("检查所有可用版本", ButtonKind.Secondary, 120);
+            _checkAllVersions.Click += async delegate { await CheckAllVersionsAsync(); };
             _uninstall = Ui.Button("卸载 dsh...", ButtonKind.Secondary, 96);
             _uninstall.Click += OnUninstallClick;
             _dumpConfig = Ui.Button("查看组合配置", ButtonKind.Secondary, 108);
@@ -132,7 +145,7 @@ namespace DshStarter.UI.Views
             CardPanel card = new CardPanel
             {
                 Dock = DockStyle.Fill,
-                Height = 176,
+                Height = 222,
                 Padding = new Padding(16, 12, 16, 10),
                 Margin = new Padding(0, 0, 0, 12)
             };
@@ -158,7 +171,7 @@ namespace DshStarter.UI.Views
             FlowLayoutPanel row1 = Ui.Row();
             row1.Dock = DockStyle.Fill;
             row1.Margin = new Padding(0, 2, 0, 0);
-            row1.Controls.Add(_installLatest);
+            for (int i = 0; i < _installTagButtons.Count; i++) row1.Controls.Add(_installTagButtons[i]);
             row1.Controls.Add(_installVersion);
             row1.Controls.Add(_uninstall);
             row1.Controls.Add(_cancelOp);
@@ -167,13 +180,14 @@ namespace DshStarter.UI.Views
             FlowLayoutPanel row2 = Ui.Row();
             row2.Dock = DockStyle.Fill;
             row2.Margin = new Padding(0, 4, 0, 0);
-            row2.Controls.Add(_checkLatest);
+            for (int i = 0; i < _checkTagButtons.Count; i++) row2.Controls.Add(_checkTagButtons[i]);
+            row2.Controls.Add(_checkAllVersions);
             row2.Controls.Add(_dumpConfig);
             row2.Controls.Add(_clearCache);
             content.Controls.Add(row2, 0, 3);
 
-            _latestLabel.Margin = new Padding(0, 4, 0, 0);
-            content.Controls.Add(_latestLabel, 0, 4);
+            _versionLabel.Margin = new Padding(0, 4, 0, 0);
+            content.Controls.Add(_versionLabel, 0, 4);
             card.Controls.Add(content);
             return card;
         }
@@ -209,7 +223,7 @@ namespace DshStarter.UI.Views
         public override void RefreshState()
         {
             RefreshReport();
-            UpdateLatestLabel();
+            UpdateVersionLabel();
             UpdateButtons();
         }
 
@@ -220,38 +234,58 @@ namespace DshStarter.UI.Views
             _envLog.ScrollToHome();
         }
 
-        private void UpdateLatestLabel()
+        private void UpdateVersionLabel()
         {
-            if (string.IsNullOrEmpty(_latestVersion))
+            string currentVersion = CurrentDshVersion();
+            SemVer current = null;
+            bool hasCurrent = Context.Dsh != null && Context.Dsh.Available &&
+                !string.IsNullOrEmpty(Context.Dsh.Version) && SemVer.TryParse(Context.Dsh.Version, out current);
+            List<string> lines = new List<string>();
+            for (int i = 0; i < ReleaseTags.Length; i++)
             {
-                _latestLabel.Text = "dsh 最新版本：未查询";
-                return;
-            }
-            string text = "dsh 最新版本：" + _latestVersion;
-            if (Context.Dsh != null && Context.Dsh.Available && !string.IsNullOrEmpty(Context.Dsh.Version))
-            {
-                SemVer latest;
-                SemVer current;
-                if (SemVer.TryParse(_latestVersion, out latest) && SemVer.TryParse(Context.Dsh.Version, out current))
+                string tag = ReleaseTags[i];
+                string value;
+                _tagVersions.TryGetValue(tag, out value);
+                string line = "dsh " + tag + "：";
+                if (value == null)
                 {
-                    if (latest.CompareTo(current) == 0) text += "（当前已是最新）";
-                    else if (latest.CompareTo(current) > 0) text += "（当前 " + Context.Dsh.Version + "，可更新）";
-                    else text += "（当前 " + Context.Dsh.Version + "）";
+                    line += "未查询";
+                }
+                else if (value == "查询失败")
+                {
+                    line += "查询失败";
                 }
                 else
                 {
-                    text += "（当前 " + Context.Dsh.Version + "）";
+                    line += value;
+                    if (hasCurrent)
+                    {
+                        SemVer parsed;
+                        if (SemVer.TryParse(value, out parsed))
+                        {
+                            int cmp = parsed.CompareTo(current);
+                            if (cmp == 0) line += "（当前已安装此版本）";
+                            else if (cmp > 0) line += "（当前 " + currentVersion + "，可更新）";
+                            else line += "（当前 " + currentVersion + "）";
+                        }
+                        else
+                        {
+                            line += "（当前 " + currentVersion + "）";
+                        }
+                    }
                 }
+                lines.Add(line);
             }
-            _latestLabel.Text = text;
+            _versionLabel.Text = string.Join("\r\n", lines.ToArray());
         }
 
         private void UpdateButtons()
         {
             bool idle = !_busy;
             _refreshEnv.Enabled = idle;
-            _checkLatest.Enabled = idle;
-            _installLatest.Enabled = idle;
+            for (int i = 0; i < _checkTagButtons.Count; i++) _checkTagButtons[i].Enabled = idle;
+            _checkAllVersions.Enabled = idle;
+            for (int i = 0; i < _installTagButtons.Count; i++) _installTagButtons[i].Enabled = idle;
             _installVersion.Enabled = idle;
             _uninstall.Enabled = idle && Context.Dsh != null && Context.Dsh.Available;
             _dumpConfig.Enabled = idle && Context.Dsh != null && Context.Dsh.Available;
@@ -286,7 +320,7 @@ namespace DshStarter.UI.Views
             {
                 await Task.Run(delegate { Context.RefreshEnvironment(); });
                 RefreshReport();
-                UpdateLatestLabel();
+                UpdateVersionLabel();
                 if (userInitiated) _log.AppendSuccess("环境信息已刷新。");
             }
             catch (Exception ex)
@@ -301,27 +335,30 @@ namespace DshStarter.UI.Views
             }
         }
 
-        private async Task CheckLatestAsync()
+        private async Task CheckTagAsync(string tag)
         {
             if (_busy) return;
             CancellationTokenSource cts = new CancellationTokenSource();
             BeginBusy(cts);
-            _log.AppendInfo("正在向 npm registry 查询 " + LauncherOptions.PackageName + " 的最新版本...");
+            _tagVersions[tag] = null;
+            UpdateVersionLabel();
+            _log.AppendInfo("正在向 npm registry 查询 " + LauncherOptions.PackageName + " 的 " + tag + " 版本...");
             try
             {
-                string latest = await Context.GetDshLatestVersionAsync(false, cts.Token);
-                _latestVersion = latest;
-                UpdateLatestLabel();
-                _log.AppendSuccess("查询完成：" + _latestLabel.Text);
+                string version = await Context.GetDshVersionByTagAsync(tag, false, cts.Token);
+                _tagVersions[tag] = version;
+                UpdateVersionLabel();
+                _log.AppendSuccess("查询完成：dsh " + tag + " = " + version + "（当前版本：" + CurrentDshVersion() + "）");
             }
             catch (OperationCanceledException)
             {
-                _log.AppendInfo("已取消查询最新版本。");
+                _log.AppendInfo("已取消查询 " + tag + " 版本。");
             }
             catch (Exception ex)
             {
-                _latestLabel.Text = "dsh 最新版本：查询失败";
-                _log.AppendError("查询最新版本失败：" + ex.Message);
+                _tagVersions[tag] = "查询失败";
+                UpdateVersionLabel();
+                _log.AppendError("查询 " + tag + " 版本失败：" + ex.Message);
             }
             finally
             {
@@ -330,13 +367,13 @@ namespace DshStarter.UI.Views
             }
         }
 
-        private void OnInstallLatestClick(object sender, EventArgs e)
+        private void OnInstallTagClick(string tag)
         {
             if (_busy) return;
             _ = ExecuteNpmActionAsync(
-                DshCommands.BuildNpmInstallLatestArguments().ToArray(),
-                "安装最新版 dsh",
-                "即将安装 " + LauncherOptions.PackageName + " 的最新版本。\r\n当前版本：" + CurrentDshVersion(),
+                DshCommands.BuildNpmInstallTagArguments(tag).ToArray(),
+                "安装 " + tag + " 版本 dsh",
+                "即将安装 " + LauncherOptions.PackageName + "@" + tag + "。\r\n当前版本：" + CurrentDshVersion(),
                 true);
         }
 
@@ -460,7 +497,7 @@ namespace DshStarter.UI.Views
             _log.AppendSuccess(actionTitle + " 完成，正在刷新环境信息...");
             if (refreshAfter)
             {
-                _latestVersion = null;
+                ResetTagVersions();
                 await RefreshEnvironmentAfterChangeAsync();
             }
             return true;
@@ -476,7 +513,7 @@ namespace DshStarter.UI.Views
             {
                 await Task.Run(delegate { Context.RefreshEnvironment(); });
                 RefreshReport();
-                UpdateLatestLabel();
+                UpdateVersionLabel();
                 _log.AppendSuccess("环境信息已刷新。当前 dsh 版本：" + CurrentDshVersion());
             }
             catch (Exception ex)
@@ -489,6 +526,61 @@ namespace DshStarter.UI.Views
                 _cts = null;
                 UpdateButtons();
             }
+        }
+
+        private async Task CheckAllVersionsAsync()
+        {
+            if (_busy) return;
+            LaunchSpec spec;
+            try
+            {
+                spec = Context.CreateNpmLaunch(DshCommands.BuildNpmViewVersionsArguments().ToArray());
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex.Message);
+                return;
+            }
+
+            CancellationTokenSource cts = new CancellationTokenSource();
+            BeginBusy(cts);
+            _log.AppendInfo("正在查询 " + LauncherOptions.PackageName + " 的所有可用版本...");
+            _log.AppendMuted("命令：" + spec.GetDisplayText());
+
+            CommandOutput output = await Context.RunCaptureAsync(spec, cts.Token);
+            EndBusy(cts);
+            bool canceled = cts.IsCancellationRequested;
+            cts.Dispose();
+
+            if (canceled || output.Canceled)
+            {
+                _log.AppendInfo("已取消查询所有可用版本。");
+                return;
+            }
+            if (!output.Started || !string.IsNullOrEmpty(output.StartError))
+            {
+                _log.AppendError("查询所有可用版本失败：" + (output.StartError ?? "无法启动命令"));
+                ShowError("查询所有可用版本失败：" + output.StartError);
+                return;
+            }
+            if (output.ExitCode != 0)
+            {
+                _log.AppendError("查询所有可用版本失败，返回码 " + output.ExitCode + "。" +
+                    (string.IsNullOrWhiteSpace(output.StdErr) ? string.Empty : " " + output.StdErr.Trim()));
+                ShowError("查询所有可用版本失败，返回码 " + output.ExitCode + "。请查看维护日志与下方输出。\r\n\r\n" +
+                    Ui.Elide((string.IsNullOrWhiteSpace(output.StdErr) ? output.StdOut : output.StdErr).Trim(), 600));
+                return;
+            }
+
+            string content = output.StdOut ?? string.Empty;
+            string[] versionLines = content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            _log.AppendSuccess("已查询到 " + versionLines.Length + " 行版本信息，已在窗口中显示。");
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                ShowInfo("命令执行成功，但没有返回任何版本信息。");
+                return;
+            }
+            TextViewerDialog.ShowText(FindForm(), LauncherOptions.PackageName + " 所有可用版本", content);
         }
 
         private async Task DumpConfigAsync()
@@ -543,12 +635,18 @@ namespace DshStarter.UI.Views
             TextViewerDialog.ShowText(FindForm(), "组合配置 - profile: " + LauncherOptions.Profile, content);
         }
 
+        private void ResetTagVersions()
+        {
+            for (int i = 0; i < ReleaseTags.Length; i++) _tagVersions[ReleaseTags[i]] = null;
+            UpdateVersionLabel();
+        }
+
         private async Task ClearCacheAsync()
         {
             if (_busy) return;
             Context.Registry.ClearCache();
-            _latestVersion = null;
-            _log.AppendSuccess("已清除内存缓存（插件最新版本、dsh 最新版本等）。");
+            ResetTagVersions();
+            _log.AppendSuccess("已清除内存缓存（插件最新版本、dsh 各 dist-tag 版本等）。");
             await RefreshEnvironmentAsync(false);
             _log.AppendSuccess("缓存已清空，环境信息已重新探测。");
         }

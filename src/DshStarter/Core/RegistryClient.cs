@@ -77,6 +77,65 @@ namespace DshStarter.Core
             }
         }
 
+        public async Task<string> GetTaggedVersionAsync(string packageName, string tag, bool useCache, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(packageName)) throw new ArgumentException("包名不能为空", "packageName");
+            if (string.IsNullOrWhiteSpace(tag)) throw new ArgumentException("tag 不能为空", "tag");
+
+            string normalizedPackage = packageName.Trim();
+            string normalizedTag = tag.Trim();
+            string cacheKey = normalizedPackage + "|" + normalizedTag;
+
+            if (useCache)
+            {
+                lock (_sync)
+                {
+                    CacheEntry cached;
+                    if (_cache.TryGetValue(cacheKey, out cached) &&
+                        DateTime.UtcNow - cached.FetchedUtc < CacheLifetime)
+                    {
+                        return cached.Version;
+                    }
+                }
+            }
+
+            string url = "https://registry.npmjs.org/-/package/" + EscapePackageName(normalizedPackage) + "/dist-tags";
+            using (HttpResponseMessage response = await _client.GetAsync(url, cancellationToken).ConfigureAwait(false))
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new InvalidOperationException("npm registry 返回 HTTP " + (int)response.StatusCode);
+                }
+                string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                Dictionary<string, string> tags = JsonCompat.Deserialize<Dictionary<string, string>>(json);
+                if (tags == null || tags.Count == 0)
+                {
+                    throw new InvalidOperationException("npm registry 响应中没有 dist-tags");
+                }
+
+                string version = null;
+                foreach (KeyValuePair<string, string> pair in tags)
+                {
+                    if (string.Equals(pair.Key, normalizedTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        version = pair.Value;
+                        break;
+                    }
+                }
+                if (string.IsNullOrWhiteSpace(version))
+                {
+                    throw new InvalidOperationException("npm registry 中不存在 dist-tag \"" + normalizedTag + "\"");
+                }
+
+                version = version.Trim();
+                lock (_sync)
+                {
+                    _cache[cacheKey] = new CacheEntry { Version = version, FetchedUtc = DateTime.UtcNow };
+                }
+                return version;
+            }
+        }
+
         public void ClearCache()
         {
             lock (_sync) { _cache.Clear(); }

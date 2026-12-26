@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| v0.0.1 | Yes |
+| v0.1.0 | Yes |
+| v0.0.1 | No |
 
 ## Reporting a Vulnerability
 
@@ -28,7 +29,7 @@ Out of scope:
 
 - Vulnerabilities in Node.js, npm, `@deepseek-ai/dsh`, or DeepSeek services; report those to their respective maintainers.
 - Issues that require an attacker to already control the local machine or the user's account.
-- The reference `dsh.cmd` script is provided as-is for reference; report issues in the actual dsh CLI upstream.
+- The `dsh.cmd` batch launcher panel is maintained alongside DshStarter; report issues in the actual dsh CLI upstream.
 
 ## Notes for Users
 
@@ -39,7 +40,7 @@ Out of scope:
 
 ## 中文说明
 
-- 支持的版本：v0.0.1。
+- 支持的版本：v0.1.0（v0.0.1 不再支持）。
 - 请勿通过公开 Issue 报告安全问题。优先使用仓库 **Security** 页面中的 GitHub 私密漏洞报告（"Report a vulnerability"），或发送邮件至 `1173906299@qq.com`。
 - 报告中请包含版本、复现步骤和影响；请先对 API 密钥、访问令牌等敏感信息脱敏。
 - 报告范围：DshStarter 源码与 Release 可执行文件，以及程序对设置、环境变量、Web 访问地址/令牌和日志的处理。Node.js、npm、`@deepseek-ai/dsh` 或 DeepSeek 服务自身的问题请向对应维护方反馈。

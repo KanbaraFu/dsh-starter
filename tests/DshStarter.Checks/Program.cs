@@ -276,7 +276,7 @@ namespace DshStarter.Checks
 
         private static void CheckCommandArguments()
         {
-            Check("app version", LauncherOptions.AppVersion == "0.0.1", LauncherOptions.AppVersion);
+            Check("app version", LauncherOptions.AppVersion == "0.1.0", LauncherOptions.AppVersion);
             Check("web default args", Join(DshCommands.BuildWebArguments(3080, false, true)) == "--profile|web");
             Check("web custom args", Join(DshCommands.BuildWebArguments(18080, true, true)) == "--profile|web|--port|18080");
             Check("web custom no open", Join(DshCommands.BuildWebArguments(18080, true, false)) == "--profile|web|--port|18080|--no-open");
@@ -284,8 +284,12 @@ namespace DshStarter.Checks
             Check("plugin list args", Join(DshCommands.BuildPluginListArguments()) == "plugin|--profile|web|list|--depth|0|--json");
             Check("dump config args", Join(DshCommands.BuildDumpConfigArguments()) == "--profile|web|--dump-config");
             Check("npm install latest args", Join(DshCommands.BuildNpmInstallLatestArguments()) == "install|-g|@deepseek-ai/dsh@latest");
+            Check("npm install latest tag args", Join(DshCommands.BuildNpmInstallTagArguments("latest")) == "install|-g|@deepseek-ai/dsh@latest");
+            Check("npm install next tag args", Join(DshCommands.BuildNpmInstallTagArguments("next")) == "install|-g|@deepseek-ai/dsh@next");
+            Check("npm install alpha tag args", Join(DshCommands.BuildNpmInstallTagArguments("alpha")) == "install|-g|@deepseek-ai/dsh@alpha");
             Check("npm install version args", Join(DshCommands.BuildNpmInstallVersionArguments("0.3.0-rc.1")) == "install|-g|@deepseek-ai/dsh@0.3.0-rc.1");
             Check("npm uninstall args", Join(DshCommands.BuildNpmUninstallArguments()) == "uninstall|-g|@deepseek-ai/dsh");
+            Check("npm view versions args", Join(DshCommands.BuildNpmViewVersionsArguments()) == "view|@deepseek-ai/dsh|versions");
         }
 
         private static async Task<int> RunIntegrationAsync()
